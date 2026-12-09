@@ -29,7 +29,7 @@ classpath="build/dependencies/okhttp-3.14.9.jar:build/dependencies/okio-1.17.2.j
 mkdir -p build/generated
 "$tools/aapt2" compile --dir app/src/main/res -o build/resources.zip
 "$tools/aapt2" link -I "$platform" --manifest app/src/main/AndroidManifest.xml \
-    --version-code 33 --version-name 1.0.2 --java build/generated -o build/unsigned.apk build/resources.zip
+    --version-code 34 --version-name 1.0.3 --java build/generated -o build/unsigned.apk build/resources.zip
 mapfile -t sources < <(find app/src/main/java build/generated -name '*.java' | sort)
 javac --release 8 -classpath "$platform:$classpath" -d build/classes "${sources[@]}"
 jar cf build/app-classes.jar -C build/classes .

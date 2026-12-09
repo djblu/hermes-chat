@@ -36,7 +36,7 @@ When Hermes sends an interactive clarification to an open chat, choose from its 
 
 ## Slash commands
 
-Type `/` at the start of the message box and keep typing to filter the list. Tap a command to fill the box, add arguments if needed, and tap **Send** to run it. The menu includes `/new`, `/stop`, and commands your connected Hermes gateway advertises for remote execution. Some commands in the Hermes terminal require terminal-specific handling and are unavailable here.
+Type `/` at the start of the message box and keep typing to filter the list. Tap a command to fill the box, add arguments if needed, and tap **Send** to run it. The menu includes `/new`, `/stop`, commands your connected Hermes Gateway advertises for remote execution, and skills enabled for your Hermes profile. Some commands in the Hermes terminal require terminal-specific handling and are unavailable here.
 
 ## Voice in chat
 

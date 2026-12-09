@@ -351,6 +351,10 @@ final class HermesApi implements AutoCloseable {
             return rpc("slash.exec", json("session_id", session, "command", command));
         }
 
+        JSONObject dispatchSkill(String session, String name, String args) throws Exception {
+            return rpc("command.dispatch", json("session_id", session, "name", name.substring(1), "arg", args));
+        }
+
         JSONObject interrupt(String session, long generation) throws Exception {
             JSONObject params = json("session_id", session);
             if (sessionAuthority) {

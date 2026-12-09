@@ -100,6 +100,7 @@ public final class ChatActivity extends Activity {
     private BaseAdapter slashAdapter;
     private final List<String> slashMatches = new ArrayList<>();
     private Map<String, String> slashCommands;
+    private Set<String> slashSkills;
     private boolean loadingCommands, commandRunning, commandsLoaded;
     private long activeGeneration = -1;
     private volatile int viewVersion;
@@ -978,6 +979,7 @@ public final class ChatActivity extends Activity {
         sending = waitingForReply = false;
         dictatedDraft = speakReply = false;
         slashCommands = SlashCommands.menu(null);
+        slashSkills = java.util.Collections.emptySet();
         slashMatches.clear();
         loadingCommands = commandRunning = commandsLoaded = false;
         activeGeneration = -1;
@@ -1161,7 +1163,9 @@ public final class ChatActivity extends Activity {
         }, result -> {
             loadingCommands = false;
             commandsLoaded = true;
-            slashCommands = SlashCommands.menu((JSONObject) result);
+            JSONObject catalog = (JSONObject) result;
+            slashCommands = SlashCommands.menu(catalog);
+            slashSkills = SlashCommands.skills(catalog);
             updateSlashPicker(false);
         }, failure -> loadingCommands = false);
     }
@@ -1606,17 +1610,18 @@ public final class ChatActivity extends Activity {
                 showStatus("There’s no connected response to stop.");
                 return;
             }
-            runCommand(typed, true);
+            runCommand(command, typed, true, false);
         } else if (!waitingForReply) {
-            if (storedId.isEmpty()) {
+            boolean skill = slashSkills.contains(command);
+            if (storedId.isEmpty() && !skill) {
                 showStatus("Send a first message before running this command.");
                 return;
             }
-            runCommand(typed, false);
+            runCommand(command, typed, false, skill);
         }
     }
 
-    private void runCommand(String typed, boolean stop) {
+    private void runCommand(String command, String typed, boolean stop, boolean skill) {
         commandRunning = true;
         updateSend();
         showStatus(stop ? "Stopping response…" : "Running command…");
@@ -1625,7 +1630,9 @@ public final class ChatActivity extends Activity {
         int version = viewVersion;
         run(() -> {
             HermesApi.Gateway connection = attachChat(client, owner, createRequestId, version);
-            return stop ? connection.interrupt(liveId, activeGeneration) : connection.slash(liveId, typed);
+            if (stop) return connection.interrupt(liveId, activeGeneration);
+            if (skill) return connection.dispatchSkill(liveId, command, typed.substring(command.length()).trim());
+            return connection.slash(liveId, typed);
         }, result -> {
             commandRunning = false;
             JSONObject reply = (JSONObject) result;
@@ -1637,7 +1644,7 @@ public final class ChatActivity extends Activity {
                 String type = value(reply, "type", "");
                 String prompt = value(reply, "message", "");
                 if (("skill".equals(type) || "send".equals(type)) && !prompt.isEmpty()) {
-                    sendMessage(prompt);
+                    sendMessage(prompt, skill ? typed : prompt);
                     return;
                 }
                 if ("prefill".equals(type) && !prompt.isEmpty()) composer.setText(prompt);
@@ -1658,7 +1665,9 @@ public final class ChatActivity extends Activity {
         });
     }
 
-    private void sendMessage(String typed) {
+    private void sendMessage(String typed) { sendMessage(typed, typed); }
+
+    private void sendMessage(String typed, String displayed) {
         List<Attachment> selected = new ArrayList<>(attachments);
         if (typed.isEmpty() && selected.isEmpty()) return;
         boolean voiceTurn = dictatedDraft && !typed.isEmpty();
@@ -1733,7 +1742,7 @@ public final class ChatActivity extends Activity {
             renderAttachments();
             String names = "";
             for (Attachment file : selected) names += "\n" + file.name;
-            Message sent = new Message("You", (typed + names).trim(), true);
+            Message sent = new Message("You", (displayed + names).trim(), true);
             messages.add(sent);
             followLatest = true;
             adapter.notifyDataSetChanged();
