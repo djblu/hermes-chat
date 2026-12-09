@@ -341,6 +341,25 @@ final class HermesApi implements AutoCloseable {
             } catch (JSONException ignored) { }
         }
 
+        JSONObject commands(String profile, String session) throws Exception {
+            JSONObject params = json("profile", profile);
+            if (!session.isEmpty()) params.put("session_id", session);
+            return rpc("commands.catalog", params);
+        }
+
+        JSONObject slash(String session, String command) throws Exception {
+            return rpc("slash.exec", json("session_id", session, "command", command));
+        }
+
+        JSONObject interrupt(String session, long generation) throws Exception {
+            JSONObject params = json("session_id", session);
+            if (sessionAuthority) {
+                if (generation < 0) throw new IOException("Wait for Hermes to start the turn before using /stop.");
+                params.put("execution_generation", generation);
+            }
+            return rpc("session.interrupt", params);
+        }
+
         void enableServerQuestions() throws Exception {
             rpc("client.capabilities", json("server_requests", true));
         }

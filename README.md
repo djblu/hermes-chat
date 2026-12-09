@@ -34,6 +34,10 @@ Enable **Reply notifications** on the Connection page and allow Android notifica
 
 When Hermes sends an interactive clarification to an open chat, choose from its options or type your own answer in the popup. Tap **Send answer** to continue, **Later** to keep the question under **Answer Hermes**, or **Skip** to decline it. For a question written as an ordinary chat message, reply in the composer.
 
+## Slash commands
+
+Type `/` at the start of the message box and keep typing to filter the list. Tap a command to fill the box, add arguments if needed, and tap **Send** to run it. The menu includes `/new`, `/stop`, and commands your connected Hermes gateway advertises for remote execution. Some commands in the Hermes terminal require terminal-specific handling and are unavailable here.
+
 ## Voice in chat
 
 Tap **Speak** to dictate. Review the transcribed message and tap **Send**. The chat shows the reply and Android reads it aloud while you have the conversation open. The app requests offline recognition when available. The installed Android speech and text-to-speech engines determine whether processing runs locally.

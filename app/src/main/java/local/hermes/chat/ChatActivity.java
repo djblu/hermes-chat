@@ -20,6 +20,8 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.speech.RecognizerIntent;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -94,6 +96,12 @@ public final class ChatActivity extends Activity {
     private TextView status;
     private Button sendButton, attachButton, pageButton;
     private EditText composer;
+    private ListView slashPicker;
+    private BaseAdapter slashAdapter;
+    private final List<String> slashMatches = new ArrayList<>();
+    private Map<String, String> slashCommands;
+    private boolean loadingCommands, commandRunning, commandsLoaded;
+    private long activeGeneration = -1;
     private volatile int viewVersion;
     private int screen, sessionOffset, historyOffset;
     private final Map<String, Clarification> questions = new LinkedHashMap<>();
@@ -969,6 +977,10 @@ public final class ChatActivity extends Activity {
         transcriptWatermark = 0;
         sending = waitingForReply = false;
         dictatedDraft = speakReply = false;
+        slashCommands = SlashCommands.menu(null);
+        slashMatches.clear();
+        loadingCommands = commandRunning = commandsLoaded = false;
+        activeGeneration = -1;
         stream = null;
         attachments.clear();
         messages.clear();
@@ -1028,10 +1040,22 @@ public final class ChatActivity extends Activity {
         composer.setLines(1);
         composer.setVerticalScrollBarEnabled(true);
         composer.setHorizontallyScrolling(false);
-        composer.setOnFocusChangeListener((view, focused) -> resizeComposer());
+        composer.setOnFocusChangeListener((view, focused) -> {
+            resizeComposer();
+            updateSlashPicker(false);
+        });
         LinearLayout.LayoutParams input = new LinearLayout.LayoutParams(-1, -2);
         input.topMargin = dp(8);
+        addSlashPicker();
         root.addView(composer, input);
+        composer.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateSlashPicker(true);
+                updateSend();
+            }
+            @Override public void afterTextChanged(Editable text) { }
+        });
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER_VERTICAL);
@@ -1070,12 +1094,86 @@ public final class ChatActivity extends Activity {
         }
     }
 
+    private void addSlashPicker() {
+        slashPicker = new ListView(this);
+        slashPicker.setBackground(outline(SURFACE, LINE));
+        slashPicker.setDivider(null);
+        slashPicker.setVisibility(View.GONE);
+        slashAdapter = new Rows() {
+            public int getCount() { return slashMatches.size(); }
+            public Object getItem(int position) { return slashMatches.get(position); }
+            public View getView(int position, View recycled, ViewGroup parent) {
+                String command = slashMatches.get(position);
+                LinearLayout row = column();
+                row.setPadding(dp(12), dp(6), dp(12), dp(6));
+                row.setMinimumHeight(dp(48));
+                TextView commandLabel = label(command, 15, ACCENT);
+                commandLabel.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                row.addView(commandLabel);
+                TextView description = label(slashCommands.get(command), 12, INK);
+                description.setMaxLines(2);
+                row.addView(description);
+                return row;
+            }
+        };
+        slashPicker.setAdapter(slashAdapter);
+        slashPicker.setOnItemClickListener((parent, row, position, id) -> {
+            String command = slashMatches.get(position);
+            composer.setText(command + " ");
+            composer.setSelection(composer.length());
+            slashPicker.setVisibility(View.GONE);
+        });
+        root.addView(slashPicker, new LinearLayout.LayoutParams(-1, dp(120)));
+    }
+
+    private void updateSlashPicker(boolean fetch) {
+        String prefix = composer.hasFocus() ? SlashCommands.prefix(composer.getText().toString()) : null;
+        slashMatches.clear();
+        if (prefix != null) for (String name : slashCommands.keySet()) {
+            if (name.startsWith(prefix)) slashMatches.add(name);
+        }
+        slashAdapter.notifyDataSetChanged();
+        slashPicker.setVisibility(slashMatches.isEmpty() ? View.GONE : View.VISIBLE);
+        if (fetch && prefix != null && !commandsLoaded && !loadingCommands) loadSlashCommands();
+        if (slashMatches.isEmpty()) return;
+        ViewGroup.LayoutParams size = slashPicker.getLayoutParams();
+        int height = dp(Math.min(3, slashMatches.size()) * 48 + 6);
+        if (root.getHeight() > 0) height = Math.min(height, Math.max(dp(48), root.getHeight() / 3));
+        if (size.height != height) {
+            size.height = height;
+            slashPicker.setLayoutParams(size);
+        }
+    }
+
+    private void loadSlashCommands() {
+        loadingCommands = true;
+        HermesApi client = api;
+        String owner = profile(session);
+        run(() -> {
+            HermesApi.Gateway live = gateway;
+            if (live != null && !live.isClosed()) return live.commands(owner, liveId);
+            HermesApi.Gateway catalog = client.connect(owner, new HermesApi.Events() {
+                public void event(JSONObject event) { }
+                public void disconnected() { }
+            });
+            try { return catalog.commands(owner, ""); }
+            finally { catalog.close(); }
+        }, result -> {
+            loadingCommands = false;
+            commandsLoaded = true;
+            slashCommands = SlashCommands.menu((JSONObject) result);
+            updateSlashPicker(false);
+        }, failure -> loadingCommands = false);
+    }
+
     private void resizeComposer() {
         int lines = 1;
         if (composer.hasFocus() && keyboardVisible()) {
             int height = root.getHeight();
             int lineHeight = Math.max(1, composer.getLineHeight());
-            lines = height == 0 ? 5 : Math.max(3, Math.min(7, height * 35 / (100 * lineHeight)));
+            boolean pickingCommand = slashPicker != null && slashPicker.getVisibility() == View.VISIBLE;
+            lines = pickingCommand ? (height > dp(300) ? 2 : 1)
+                    : height == 0 ? 5 : Math.max(3, Math.min(7, height * 35 / (100 * lineHeight)));
         }
         if (composer.getMinLines() != lines) composer.setLines(lines);
     }
@@ -1200,7 +1298,9 @@ public final class ChatActivity extends Activity {
     }
 
     private void updateSend() {
-        sendButton.setEnabled(!busy && !sending && !waitingForReply);
+        String command = SlashCommands.name(composer.getText().toString().trim());
+        sendButton.setEnabled(!busy && !sending && !commandRunning
+                && (!waitingForReply || "/stop".equals(command)));
         attachButton.setEnabled(!sending);
         pageButton.setEnabled(!busy && !sending && !waitingForReply);
     }
@@ -1471,8 +1571,94 @@ public final class ChatActivity extends Activity {
     }
 
     private void send() {
-        if (busy || sending || waitingForReply) return;
+        if (busy || sending || commandRunning) return;
         String typed = composer.getText().toString().trim();
+        String command = SlashCommands.name(typed);
+        if (command != null) {
+            if (loadingCommands && !slashCommands.containsKey(command)) {
+                showStatus("Hermes is still loading slash commands.");
+                return;
+            }
+            sendCommand(command, typed);
+        } else if (!waitingForReply) sendMessage(typed);
+    }
+
+    private void sendCommand(String command, String typed) {
+        if (!slashCommands.containsKey(command)) {
+            showStatus("That slash command isn’t available in this chat.");
+            return;
+        }
+        if (!attachments.isEmpty()) {
+            showStatus("Remove attachments before running a slash command.");
+            return;
+        }
+        if ("/new".equals(command) || "/stop".equals(command)) {
+            if (!typed.equals(command)) {
+                showStatus("Use " + command + " without arguments.");
+                return;
+            }
+            if ("/new".equals(command)) {
+                closeGateway();
+                chatScreen(HermesApi.json("profile", profile(session), "title", "New chat"));
+                return;
+            }
+            if (!waitingForReply || gateway == null || gateway.isClosed()) {
+                showStatus("There’s no connected response to stop.");
+                return;
+            }
+            runCommand(typed, true);
+        } else if (!waitingForReply) {
+            if (storedId.isEmpty()) {
+                showStatus("Send a first message before running this command.");
+                return;
+            }
+            runCommand(typed, false);
+        }
+    }
+
+    private void runCommand(String typed, boolean stop) {
+        commandRunning = true;
+        updateSend();
+        showStatus(stop ? "Stopping response…" : "Running command…");
+        HermesApi client = api;
+        String owner = profile(session);
+        int version = viewVersion;
+        run(() -> {
+            HermesApi.Gateway connection = attachChat(client, owner, createRequestId, version);
+            return stop ? connection.interrupt(liveId, activeGeneration) : connection.slash(liveId, typed);
+        }, result -> {
+            commandRunning = false;
+            JSONObject reply = (JSONObject) result;
+            if (composer.getText().toString().trim().equals(typed)) composer.setText("");
+            if (stop) {
+                showStatus("not_interrupted".equals(reply.optString("status"))
+                        ? "Hermes has already finished." : "Stop requested.");
+            } else {
+                String type = value(reply, "type", "");
+                String prompt = value(reply, "message", "");
+                if (("skill".equals(type) || "send".equals(type)) && !prompt.isEmpty()) {
+                    sendMessage(prompt);
+                    return;
+                }
+                if ("prefill".equals(type) && !prompt.isEmpty()) composer.setText(prompt);
+                String output = value(reply, "output", value(reply, "notice", ""));
+                if (!output.isEmpty()) {
+                    messages.add(new Message("Hermes", output, false));
+                    followLatest = true;
+                    adapter.notifyDataSetChanged();
+                    bottom();
+                }
+                showStatus(output.isEmpty() && type.isEmpty() ? "Command completed." : "");
+            }
+            updateSend();
+        }, failure -> {
+            commandRunning = false;
+            error(failure);
+            updateSend();
+        });
+    }
+
+    private void sendMessage(String typed) {
         List<Attachment> selected = new ArrayList<>(attachments);
         if (typed.isEmpty() && selected.isEmpty()) return;
         boolean voiceTurn = dictatedDraft && !typed.isEmpty();
@@ -1483,6 +1669,7 @@ public final class ChatActivity extends Activity {
         int version = viewVersion;
         HermesApi client = api;
         sending = true;
+        activeGeneration = -1;
         admissionId = "";
         earlyEvents.clear();
         updateSend();
@@ -1552,6 +1739,7 @@ public final class ChatActivity extends Activity {
             adapter.notifyDataSetChanged();
             bottom();
             admissionId = value(receipt, "admission_id", "");
+            activeGeneration = receipt.optLong("execution_generation", -1);
             turnUserRow = receipt.optLong("user_row_id");
             submittedText = submitted.prompt;
             waitingForReply = true;
@@ -1662,6 +1850,7 @@ public final class ChatActivity extends Activity {
         if (payload == null) return;
         String type = event.optString("type");
         if ("message.start".equals(type)) {
+            activeGeneration = event.optLong("execution_generation", activeGeneration);
             showStatus("Hermes is working…");
         } else if ("tool.start".equals(type)) {
             showStatus("Hermes is running " + value(payload, "name", "a tool") + "…");
@@ -1732,8 +1921,8 @@ public final class ChatActivity extends Activity {
     }
 
     private void leaveChat() {
-        if (sending) {
-            showStatus("Wait for the message to finish sending.");
+        if (sending || commandRunning) {
+            showStatus("Wait for the current request to finish sending.");
             return;
         }
         voiceOutput.stop();
