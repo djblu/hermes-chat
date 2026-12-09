@@ -496,10 +496,7 @@ public final class ChatActivity extends Activity {
             }
         });
         newChat.setContentDescription("New chat");
-        LinearLayout.LayoutParams newChatSize = new LinearLayout.LayoutParams(dp(46), -2);
-        newChatSize.rightMargin = dp(8);
-        bar.addView(newChat, newChatSize);
-        bar.addView(button("Connection", false, this::connectionSettings));
+        bar.addView(newChat, new LinearLayout.LayoutParams(dp(46), -2));
         root.addView(status);
         makeList();
         adapter = new Rows() {
@@ -526,6 +523,10 @@ public final class ChatActivity extends Activity {
         LinearLayout.LayoutParams more = new LinearLayout.LayoutParams(-2, -2);
         more.leftMargin = dp(8);
         controls.addView(pageButton, more);
+        controls.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
+        LinearLayout.LayoutParams connectionSize = new LinearLayout.LayoutParams(-2, -2);
+        connectionSize.leftMargin = dp(8);
+        controls.addView(button("Connection", false, this::connectionSettings), connectionSize);
         if (refresh) loadSessions(true);
         scheduleUnread(1500);
     }
