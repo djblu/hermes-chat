@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="HermesTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FFA530</item>
+        <item name="android:colorControlHighlight">#38FFB757</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackgroundFloating">#170E06</item>
+    </style>
+</resources>
