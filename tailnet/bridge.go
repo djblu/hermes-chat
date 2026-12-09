@@ -89,7 +89,7 @@ func startTunnel(directory, authKey, target, secret *C.char) C.int {
 	_ = os.Setenv("TMPDIR", dir)
 	_ = os.Setenv("TS_LOGS_DIR", filepath.Join(dir, "logs"))
 	node := &tsnet.Server{
-		Dir: dir, Hostname: "hermes-lan-chat", AuthKey: C.GoString(authKey),
+		Dir: dir, Hostname: "hermes-chat", AuthKey: C.GoString(authKey),
 		Logf: func(string, ...any) {}, UserLogf: func(string, ...any) {},
 	}
 	timeout := 35 * time.Second

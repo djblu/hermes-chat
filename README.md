@@ -42,7 +42,7 @@ Tap **Speak** to dictate. Review the transcribed message and tap **Send**. The c
 
 1. In **Connection**, turn on **Use embedded Tailscale**.
 2. Put the Hermes server's Tailscale IP or full MagicDNS name in **URL**, including its scheme and port. You can also use the server’s LAN address if a tailnet subnet router advertises an approved route to it and your access rules allow it.
-3. Enter your normal Hermes credentials, leave the optional auth key field blank, and tap **Sign in**. On first connection, complete Tailscale's sign-in in your browser and return to Hermes Chat. If your tailnet requires device approval, approve the new `hermes-lan-chat` device.
+3. Enter your normal Hermes credentials, leave the optional auth key field blank, and tap **Sign in**. On first connection, complete Tailscale's sign-in in your browser and return to Hermes Chat. If your tailnet requires device approval, approve the new `hermes-chat` device.
 4. The app keeps the enrolled node identity in private storage and reconnects on later launches. As an alternative to browser sign-in, you can enter a one-off, non-ephemeral Tailscale auth key.
 
 Hermes Chat routes its own Hermes API and WebSocket traffic through the embedded connection. It leaves other Android apps' traffic alone and needs no system VPN or separate Tailscale app. Turn the option off to connect directly on your LAN. Access rules on your tailnet still apply.
