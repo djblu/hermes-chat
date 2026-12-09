@@ -49,7 +49,6 @@ public final class ChatActivity extends Activity {
     private static final int INK = 0xfff4eadc, MUTED = 0xffc5ab8b, ACCENT = 0xffffa530;
     private static final int LINE = 0xffa95d18, SUBTLE_LINE = 0xff663b18;
     private static final int PICK = 21, DICTATE = 22, NOTIFICATIONS = 23;
-    private static final String DEFAULT_URL = "http://10.70.70.24:9119";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final List<JSONObject> sessions = new ArrayList<>();
     private final Set<String> seenSessions = new HashSet<>();
@@ -293,8 +292,9 @@ public final class ChatActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         form.addView(title);
         divider(form, LINE, 12, 1);
-        EditText address = input(saved == null ? DEFAULT_URL : saved.optString("url"),
+        EditText address = input(saved == null ? "" : saved.optString("url"),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint("http://192.168.1.50:9120");
         EditText user = input(saved == null ? "" : saved.optString("username"),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         EditText pass = input(saved == null ? "" : saved.optString("password"),
@@ -373,6 +373,10 @@ public final class ChatActivity extends Activity {
 
     private void connect(JSONObject login, String authKey) {
         if (busy) return;
+        if (login.optString("url").trim().isEmpty()) {
+            showStatus("Enter your Hermes server URL.");
+            return;
+        }
         if (login.optString("username").isEmpty() || login.optString("password").isEmpty()) {
             showStatus("Enter your Hermes username and password.");
             return;

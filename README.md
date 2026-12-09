@@ -4,9 +4,9 @@ A native Android client for the Hermes Agent dashboard's password sign-in and ch
 
 ## Install
 
-1. Copy `dist/hermes-lan-chat.apk` to your Android phone or tablet and open it. If Android asks, allow APK installation from the app you used to open the file.
+1. Download the signed APK from [GitHub Releases](https://github.com/djblu/hermes-chat/releases/latest) and open it on your Android phone or tablet. If Android asks, allow APK installation from the app you used to open the file.
 2. Connect your device to a network that reaches your Hermes server.
-3. Open Hermes Chat, confirm `http://10.70.70.24:9119` (or enter your server URL), and enter your existing Hermes username and password.
+3. Open Hermes Chat, enter your Hermes server URL, and enter your existing Hermes username and password.
 4. Select a session. Use **+** to choose files or pictures with Android's document picker and **Send** to submit them with your message.
 
 Hermes decides which sessions a signed-in account can see and continue. The session list includes archived sessions and uses Hermes's cross-profile list when available. **Load more** and **Load earlier messages** page through the server's results.
@@ -20,7 +20,7 @@ Files go directly to your Hermes server when you send the message. Hermes suppor
 
 ## Connect directly to the Hermes Gateway
 
-Use `http://10.70.70.24:9120` in **Connection** and sign in with your Hermes username and password. Port 9120 is served by the Gateway itself. The standalone dashboard remains on port 9119. If you use Tailscale with the LAN address, the same subnet route must also allow port 9120.
+Enter your Gateway Webapp URL in **Connection**, such as `http://192.168.1.50:9120` with your own server IP, and sign in with your Hermes username and password. Port 9120 is served by the Gateway itself. The standalone dashboard remains on port 9119. If you use Tailscale with the LAN address, the same subnet route must also allow port 9120.
 
 ## Fingerprint lock
 
@@ -41,7 +41,7 @@ Tap **Speak** to dictate. Review the transcribed message and tap **Send**. The c
 ## Connect over Tailscale
 
 1. In **Connection**, turn on **Use embedded Tailscale**.
-2. Put the Hermes server's Tailscale IP or full MagicDNS name in **URL**, including its scheme and port. You can also use `http://10.70.70.24:9119` if a tailnet subnet router advertises an approved route to that address and your access rules allow it.
+2. Put the Hermes server's Tailscale IP or full MagicDNS name in **URL**, including its scheme and port. You can also use the server’s LAN address if a tailnet subnet router advertises an approved route to it and your access rules allow it.
 3. Enter your normal Hermes credentials, leave the optional auth key field blank, and tap **Sign in**. On first connection, complete Tailscale's sign-in in your browser and return to Hermes Chat. If your tailnet requires device approval, approve the new `hermes-lan-chat` device.
 4. The app keeps the enrolled node identity in private storage and reconnects on later launches. As an alternative to browser sign-in, you can enter a one-off, non-ephemeral Tailscale auth key.
 
